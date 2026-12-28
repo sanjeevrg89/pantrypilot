@@ -81,6 +81,32 @@ def test_allergen_tool_gate(isolated_env: Settings) -> None:
     )
     assert blocked_order is not None and blocked_order["blocked_by_guardrail"] is True
 
+    # Dairy-allergic user must NOT be falsely blocked on dairy-free coconut milk / peanut butter / oat milk.
+    dairy_ctx = SimpleNamespace(state={"user:allergies": ["dairy"]})
+    assert (
+        allergen_safety_before_tool(
+            order_tool,  # type: ignore[arg-type]
+            {
+                "items": [
+                    {"name": "coconut milk", "estimated_cost_usd": 2.4},
+                    {"name": "peanut butter", "estimated_cost_usd": 4.2},
+                    {"name": "oat milk", "estimated_cost_usd": 3.5},
+                ]
+            },
+            dairy_ctx,  # type: ignore[arg-type]
+        )
+        is None
+    )
+    # Actual dairy items remain blocked.
+    assert (
+        allergen_safety_before_tool(
+            order_tool,  # type: ignore[arg-type]
+            {"items": [{"name": "whole milk", "estimated_cost_usd": 3.0}]},
+            dairy_ctx,  # type: ignore[arg-type]
+        )
+        is not None
+    )
+
 
 async def test_observability_plugin_records_metrics(isolated_env: Settings) -> None:
     plugin = PantryPilotObservabilityPlugin()

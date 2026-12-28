@@ -61,9 +61,11 @@ jobs:
           docker push "${IMAGE}"
           echo "image=${IMAGE}" >> "${GITHUB_OUTPUT}"
 
+      # Assumes Terraform (`infra/terraform/`) initially provisioned the Cloud Run service and env vars.
       - name: Deploy revision to Cloud Run
         uses: google-github-actions/deploy-cloudrun@v2
         with:
           service: ${{ env.SERVICE_NAME }}
           region: ${{ env.GCP_REGION }}
           image: ${{ steps.build.outputs.image }}
+          flags: --no-allow-unauthenticated

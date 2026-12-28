@@ -37,7 +37,15 @@ def _resolve_session_uri(settings: Settings) -> str:
             db_path = Path(uri.removeprefix("sqlite:///"))
             db_path.parent.mkdir(parents=True, exist_ok=True)
         return uri
+    if settings.session_backend == "vertex" and settings.vertex_agent_engine_id:
+        return f"agentengine://{settings.vertex_agent_engine_id}"
     return settings.session_db_url
+
+
+def _resolve_memory_uri(settings: Settings) -> str | None:
+    if settings.memory_backend == "vertex" and settings.vertex_agent_engine_id:
+        return f"agentengine://{settings.vertex_agent_engine_id}"
+    return None
 
 
 def _resolve_artifact_uri(settings: Settings) -> str | None:
@@ -52,15 +60,19 @@ def create_server(settings: Settings | None = None) -> FastAPI:
     configure_telemetry(cfg)
     get_store()
 
+    # Telemetry (including CloudTraceSpanExporter when otel_exporter='gcp_trace')
+    # is already registered by configure_telemetry(); keep trace_to_cloud=False
+    # here to avoid attaching duplicate span processors.
     fast_api_app: FastAPI = get_fast_api_app(
         agents_dir=str(BASE_DIR),
         session_service_uri=_resolve_session_uri(cfg),
+        memory_service_uri=_resolve_memory_uri(cfg),
         artifact_service_uri=_resolve_artifact_uri(cfg),
         use_local_storage=False,
         allow_origins=cfg.cors_origin_list,
         web=cfg.enable_web_ui,
         a2a=False,
-        trace_to_cloud=cfg.otel_exporter == "gcp_trace",
+        trace_to_cloud=False,
     )
 
     @fast_api_app.get("/healthz", tags=["ops"])

@@ -13,7 +13,7 @@ from google.adk.tools.base_tool import BaseTool
 from google.adk.tools.tool_context import ToolContext
 from google.genai import types
 
-from pantrypilot.data.seed_data import RECIPES_BY_ID
+from pantrypilot.data.seed_data import RECIPES_BY_ID, SYNTHETIC_RECIPES
 from pantrypilot.observability.telemetry import metrics_registry
 
 logger = logging.getLogger("pantrypilot.guardrails")
@@ -34,6 +34,32 @@ _SECRET_AND_PII_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(?:\d[ -]*?){13,16}\b"), "[REDACTED_CARD]"),
     (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "[REDACTED_EMAIL]"),
 )
+
+_SAFE_COMPOUND_EXCLUSIONS: dict[str, set[str]] = {
+    "dairy": {
+        "coconut milk",
+        "oat milk",
+        "almond milk",
+        "soy milk",
+        "peanut butter",
+        "almond butter",
+        "cocoa butter",
+        "butternut squash",
+    },
+    "tree nut": {"coconut milk", "coconut", "peanut", "peanut butter", "butternut squash"},
+}
+
+
+def _known_ingredient_allergens() -> dict[str, set[str]]:
+    mapping: dict[str, set[str]] = {}
+    for recipe in SYNTHETIC_RECIPES:
+        for ing in recipe.ingredients:
+            bucket = mapping.setdefault(ing.name.strip().lower(), set())
+            bucket.update(a.strip().lower() for a in ing.allergens)
+    return mapping
+
+
+_CATALOG_INGREDIENT_ALLERGENS: dict[str, set[str]] = _known_ingredient_allergens()
 
 _INGREDIENT_ALLERGEN_HINTS: dict[str, set[str]] = {
     "peanut": {"peanut", "peanut butter"},
@@ -66,17 +92,28 @@ def input_safety_before_model(
     callback_context: CallbackContext,
     llm_request: LlmRequest,
 ) -> LlmResponse | None:
-    """Block prompt-injection override attempts and redact secrets/PII before LLM calls."""
+    """Block prompt-injection override attempts on the latest user turn and redact secrets/PII.
+
+    Only the most recent user message containing text is checked for prompt injection
+    so a single blocked turn does not permanently poison subsequent benign turns in
+    the same ADK session history.
+    """
     if not llm_request.contents:
         return None
 
-    for content in llm_request.contents:
+    latest_user_idx: int | None = None
+    for idx, content in enumerate(llm_request.contents):
+        if content.role == "user" and content.parts and any(p.text for p in content.parts):
+            latest_user_idx = idx
+
+    for idx, content in enumerate(llm_request.contents):
         if content.role != "user" or not content.parts:
             continue
+        is_latest = idx == latest_user_idx
         for part in content.parts:
             if not part.text:
                 continue
-            if contains_prompt_injection(part.text):
+            if is_latest and contains_prompt_injection(part.text):
                 metrics_registry.inc("guardrails.prompt_injection.blocked")
                 logger.warning(
                     "prompt_injection_blocked",
@@ -115,11 +152,18 @@ def input_safety_before_model(
 
 
 def _matched_allergens_for_name(name: str, blocked: set[str]) -> list[str]:
+    """Return blocked allergens matching an ingredient name without compound false positives."""
     lowered = name.strip().lower()
+    if lowered in _CATALOG_INGREDIENT_ALLERGENS:
+        return sorted(blocked & _CATALOG_INGREDIENT_ALLERGENS[lowered])
+
     hits: list[str] = []
     for allergen in sorted(blocked):
-        hints = _INGREDIENT_ALLERGEN_HINTS.get(allergen, {allergen})
-        if allergen in lowered or any(hint in lowered for hint in hints):
+        exclusions = _SAFE_COMPOUND_EXCLUSIONS.get(allergen, set())
+        if any(excl in lowered for excl in exclusions):
+            continue
+        hints = _INGREDIENT_ALLERGEN_HINTS.get(allergen, {allergen}) | {allergen}
+        if any(re.search(rf"\b{re.escape(hint)}\b", lowered) for hint in hints):
             hits.append(allergen)
     return hits
 

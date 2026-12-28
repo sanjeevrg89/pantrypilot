@@ -144,7 +144,9 @@
             "tool_uses": [
               {
                 "name": "meal_planning_pipeline",
-                "args": {}
+                "args": {
+                  "request": "Build a 2-day vegetarian zero-waste meal plan under $40 that avoids peanuts and rescues expiring spinach."
+                }
               }
             ]
           },

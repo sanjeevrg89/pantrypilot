@@ -31,6 +31,7 @@ jobs:
         with:
           version: "0.5.29"
           enable-cache: true
+          cache-dependency-glob: pyproject.toml
 
       - name: Set up Python ${{ matrix.python-version }}
         run: uv python install ${{ matrix.python-version }}
@@ -39,25 +40,25 @@ jobs:
         run: uv sync --python ${{ matrix.python-version }} --extra a2a
 
       - name: Ruff lint
-        run: uv run ruff check .
+        run: uv run --no-sync ruff check .
 
       - name: Ruff format check
-        run: uv run ruff format --check .
+        run: uv run --no-sync ruff format --check .
 
       - name: Mypy type check
-        run: uv run mypy pantrypilot server.py a2a_server.py evals scripts
+        run: uv run --no-sync mypy pantrypilot server.py a2a_server.py evals scripts
 
       - name: Run pytest with coverage (offline)
         env:
           PANTRYPILOT_ENABLE_MCP: "false"
           PANTRYPILOT_OTEL_EXPORTER: "none"
-        run: uv run pytest --cov=pantrypilot --cov-report=term-missing --cov-fail-under=80
+        run: uv run --no-sync pytest --cov=pantrypilot --cov-report=term-missing --cov-fail-under=80
 
       - name: Run offline evaluation harness
         env:
           PANTRYPILOT_ENABLE_MCP: "false"
           PANTRYPILOT_OTEL_EXPORTER: "none"
-        run: uv run python evals/run_evals.py
+        run: uv run --no-sync python evals/run_evals.py
 
   secret-scan:
     name: Secret & Hygiene Scan

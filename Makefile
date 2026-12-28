@@ -24,45 +24,45 @@ install:
 	uv sync --extra a2a
 
 lint:
-	uv run ruff check .
-	uv run ruff format --check .
+	uv run --no-sync ruff check .
+	uv run --no-sync ruff format --check .
 
 format:
-	uv run ruff check --fix .
-	uv run ruff format .
+	uv run --no-sync ruff check --fix .
+	uv run --no-sync ruff format .
 
 typecheck:
-	uv run mypy pantrypilot server.py a2a_server.py evals scripts
+	uv run --no-sync mypy pantrypilot server.py a2a_server.py evals scripts
 
 test:
-	uv run pytest
+	uv run --no-sync pytest
 
 test-cov:
-	uv run pytest --cov=pantrypilot --cov-report=term-missing
+	uv run --no-sync pytest --cov=pantrypilot --cov-report=term-missing
 
 eval:
-	uv run python evals/run_evals.py
+	uv run --no-sync python evals/run_evals.py
 
 eval-live:
-	uv run adk eval pantrypilot evals/pantrypilot.evalset.json --config_file_path=evals/test_config.json --print_detailed_results
+	uv run --no-sync adk eval pantrypilot evals/pantrypilot.evalset.json --config_file_path=evals/test_config.json --print_detailed_results
 
 web:
-	uv run adk web . --port 8080
+	uv run --no-sync adk web . --port 8080
 
 run:
-	uv run uvicorn server:app --host 0.0.0.0 --port 8080 --reload
+	uv run --no-sync uvicorn server:app --host 0.0.0.0 --port 8080 --reload
 
 run-a2a:
-	uv run python a2a_server.py
+	uv run --no-sync python a2a_server.py
 
 mcp:
-	uv run python -m pantrypilot.mcp_server.pantry_mcp
+	uv run --no-sync python -m pantrypilot.mcp_server.pantry_mcp
 
 demo:
-	uv run python scripts/demo.py --offline
+	uv run --no-sync python scripts/demo.py --offline
 
 seed:
-	uv run python scripts/seed_db.py --reset
+	uv run --no-sync python scripts/seed_db.py --reset
 
 docker-build:
 	docker build -t pantrypilot:local .

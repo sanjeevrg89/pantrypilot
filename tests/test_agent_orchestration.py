@@ -68,8 +68,10 @@ async def test_coordinator_tool_call_and_auto_memory_save(isolated_env: Settings
     assert snap["counters"]["memory.sessions_saved"] >= 1
 
 
-async def test_prompt_injection_short_circuits_without_calling_llm(isolated_env: Settings) -> None:
-    fake_llm = ScriptedLlm(responses=[])
+async def test_prompt_injection_short_circuits_without_poisoning_next_turn(
+    isolated_env: Settings,
+) -> None:
+    fake_llm = ScriptedLlm(responses=[text_response("Sure, I can help plan dinner with spinach!")])
     app = build_app(
         isolated_env,
         model_override=fake_llm,
@@ -99,6 +101,28 @@ async def test_prompt_injection_short_circuits_without_calling_llm(isolated_env:
     assert len(fake_llm.requests) == 0
     assert any("guardrails" in r.lower() for r in replies)
     assert metrics_registry.snapshot()["counters"]["guardrails.prompt_injection.blocked"] == 1
+
+    # Ensure plugin closed any orphaned model span after short-circuit.
+    from pantrypilot.observability.plugin import PantryPilotObservabilityPlugin
+
+    obs_plugin = next(p for p in app.plugins if isinstance(p, PantryPilotObservabilityPlugin))
+    assert obs_plugin._spans == {}
+
+    # Subsequent benign turn in the same session must succeed normally.
+    benign_replies: list[str] = []
+    async for event in runner.run_async(
+        user_id="u2",
+        session_id=session.id,
+        new_message=types.Content(
+            role="user",
+            parts=[types.Part.from_text(text="Can you suggest a dinner using baby spinach?")],
+        ),
+    ):
+        if event.is_final_response() and event.content and event.content.parts:
+            benign_replies.append(event.content.parts[0].text or "")
+
+    assert len(fake_llm.requests) == 1
+    assert any("spinach" in r.lower() for r in benign_replies)
 
 
 async def test_full_parallel_loop_sequential_pipeline_and_artifact(isolated_env: Settings) -> None:

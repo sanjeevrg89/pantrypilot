@@ -119,6 +119,14 @@ class PantryPilotObservabilityPlugin(BasePlugin):
 
     async def after_run_callback(self, *, invocation_context: InvocationContext) -> None:
         inv_id = invocation_context.invocation_id
+        # Close any orphaned child spans (e.g. when before_model_callback short-circuits).
+        for orphan_key in list(self._spans):
+            if f":{inv_id}:" in orphan_key and orphan_key != self._key("run", inv_id, "root"):
+                self._finish(
+                    orphan_key,
+                    "orphan.latency_ms",
+                    extra_attrs={"span.closed_reason": "run_ended_before_callback"},
+                )
         duration_ms = self._finish(self._key("run", inv_id, "root"), "run.latency_ms")
         metrics_registry.inc("runs.completed")
         logger.info(
@@ -222,6 +230,37 @@ class PantryPilotObservabilityPlugin(BasePlugin):
         )
         return None
 
+    async def on_model_error_callback(
+        self,
+        *,
+        callback_context: CallbackContext,
+        llm_request: LlmRequest,
+        error: Exception,
+    ) -> LlmResponse | None:
+        inv_id = callback_context.invocation_id
+        agent_name = callback_context.agent_name
+        metrics_registry.inc("llm.errors")
+        self._finish(
+            self._key("model", inv_id, agent_name),
+            "llm.latency_ms",
+            error=error,
+        )
+        logger.warning(
+            "llm_error",
+            extra={
+                "agent_name": agent_name,
+                "invocation_id": inv_id,
+                "error_type": type(error).__name__,
+                "error": str(error),
+            },
+        )
+        return None
+
+    @staticmethod
+    def _tool_label(tool: BaseTool, tool_context: ToolContext) -> str:
+        call_id = getattr(tool_context, "function_call_id", None)
+        return f"{tool.name}:{call_id}" if call_id else tool.name
+
     async def before_tool_callback(
         self,
         *,
@@ -234,7 +273,7 @@ class PantryPilotObservabilityPlugin(BasePlugin):
         metrics_registry.inc(f"tool.{tool.name}.calls")
         self._otel_tool_calls.add(1, {"tool": tool.name})
         self._start(
-            self._key("tool", inv_id, tool.name),
+            self._key("tool", inv_id, self._tool_label(tool, tool_context)),
             f"pantrypilot.tool.{tool.name}",
             {
                 "tool.name": tool.name,
@@ -259,7 +298,7 @@ class PantryPilotObservabilityPlugin(BasePlugin):
         elif status == "error":
             metrics_registry.inc("tool.errors.logical")
         duration_ms = self._finish(
-            self._key("tool", inv_id, tool.name),
+            self._key("tool", inv_id, self._tool_label(tool, tool_context)),
             f"tool.{tool.name}.latency_ms",
             extra_attrs={"tool.status": str(status)},
         )
@@ -286,7 +325,7 @@ class PantryPilotObservabilityPlugin(BasePlugin):
         metrics_registry.inc("tool.errors.exceptions")
         self._otel_tool_errors.add(1, {"tool": tool.name, "error_type": type(error).__name__})
         self._finish(
-            self._key("tool", inv_id, tool.name),
+            self._key("tool", inv_id, self._tool_label(tool, tool_context)),
             f"tool.{tool.name}.latency_ms",
             error=error,
         )
