@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars (gitignored) and replace placeholder values.
+project_id      = "example-pantrypilot-sandbox"
+region          = "us-central1"
+service_name    = "pantrypilot"
+environment     = "staging"
+container_image = "us-central1-docker.pkg.dev/example-pantrypilot-sandbox/pantrypilot/pantrypilot:latest"

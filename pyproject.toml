@@ -1,0 +1,88 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pantrypilot"
+version = "0.1.0"
+description = "Synthetic zero-waste meal planner and grocery concierge built with Google ADK."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+authors = [{ name = "PantryPilot Contributors" }]
+keywords = ["google-adk", "ai-agents", "mcp", "a2a", "opentelemetry", "gemini"]
+dependencies = [
+    "aiosqlite>=0.20.0",
+    "fastapi>=0.115.0",
+    "google-adk>=1.25.0,<2.0.0",
+    "google-genai>=1.0.0",
+    "mcp>=1.6.0",
+    "opentelemetry-api>=1.28.0",
+    "opentelemetry-exporter-otlp-proto-http>=1.28.0",
+    "opentelemetry-sdk>=1.28.0",
+    "pydantic>=2.9.0",
+    "pydantic-settings>=2.6.0",
+    "python-dotenv>=1.0.0",
+    "uvicorn[standard]>=0.32.0",
+]
+
+[project.optional-dependencies]
+a2a = [
+    "google-adk[a2a]>=1.25.0,<2.0.0",
+]
+eval = [
+    "google-adk[eval]>=1.25.0,<2.0.0",
+]
+gcp = [
+    "google-cloud-aiplatform[adk,agent_engines]>=1.111.0",
+    "google-cloud-logging>=3.11.0",
+    "opentelemetry-exporter-gcp-trace>=1.8.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.27.0",
+    "mypy>=1.13.0",
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=5.0.0",
+    "ruff>=0.8.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["pantrypilot"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = [".", "pantrypilot", "tests", "evals", "scripts", "deployment"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["pantrypilot", "server", "a2a_server", "evals", "scripts", "tests", "deployment"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "RUF", "S"]
+ignore = [
+    "E501",  # line length enforced by ruff format; keeps prompt strings readable
+    "S101",  # assert allowed in tests
+    "S608",  # static SQL fragments handled via parameterized bindings
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101", "S105", "S106"]
+"scripts/**/*.py" = ["T201"]
+"evals/**/*.py" = ["T201"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+ignore_missing_imports = true
+exclude = ["^\\.venv/", "^build/", "^dist/"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+addopts = "-ra -q"

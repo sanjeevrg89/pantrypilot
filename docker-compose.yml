@@ -1,0 +1,34 @@
+services:
+  pantrypilot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      PANTRYPILOT_ENABLE_WEB_UI: "true"
+      PANTRYPILOT_OTEL_EXPORTER: "otlp"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://jaeger:4318"
+      OTEL_SERVICE_NAME: "pantrypilot"
+    volumes:
+      - pantrypilot_data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  # Optional local OpenTelemetry + Jaeger UI: `docker compose --profile observability up`
+  jaeger:
+    image: jaegertracing/all-in-one:1.64
+    profiles: ["observability"]
+    ports:
+      - "16686:16686" # Jaeger UI
+      - "4318:4318"   # OTLP HTTP receiver
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+
+volumes:
+  pantrypilot_data:
