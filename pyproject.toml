@@ -14,7 +14,7 @@ keywords = ["google-adk", "ai-agents", "mcp", "a2a", "opentelemetry", "gemini"]
 dependencies = [
     "aiosqlite>=0.20.0",
     "fastapi>=0.115.0",
-    "google-adk>=1.25.0,<2.0.0",
+    "google-adk>=1.25.0,<3.0.0",
     "google-genai>=1.0.0",
     "mcp>=1.6.0",
     "opentelemetry-api>=1.28.0",
@@ -28,10 +28,10 @@ dependencies = [
 
 [project.optional-dependencies]
 a2a = [
-    "google-adk[a2a]>=1.25.0,<2.0.0",
+    "google-adk[a2a]>=1.25.0,<3.0.0",
 ]
 eval = [
-    "google-adk[eval]>=1.25.0,<2.0.0",
+    "google-adk[eval]>=1.25.0,<3.0.0",
 ]
 gcp = [
     "google-cloud-aiplatform[adk,agent_engines]>=1.111.0",
