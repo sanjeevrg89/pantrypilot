@@ -93,7 +93,7 @@ flowchart TD
 
 ### 1. Clone & install
 ```bash
-git clone https://github.com/<your-username>/pantrypilot.git
+git clone https://github.com/sanjeevrg89/pantrypilot.git
 cd pantrypilot
 cp .env.example .env
 uv sync --extra a2a
