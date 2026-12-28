@@ -1,5 +1,5 @@
 # Multi-stage hardened container for PantryPilot (Google ADK + FastAPI)
-FROM python:3.12-slim AS builder
+FROM python:3.15-slim AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:0.5.29 /uv /uvx /bin/
 
@@ -19,7 +19,7 @@ RUN uv venv /app/.venv \
     && uv pip install --no-cache ".[a2a]"
 
 
-FROM python:3.12-slim AS runtime
+FROM python:3.15-slim AS runtime
 
 RUN groupadd --system --gid 10001 appgroup \
     && useradd --system --uid 10001 --gid appgroup --create-home appuser
